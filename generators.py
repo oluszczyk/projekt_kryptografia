@@ -35,7 +35,11 @@ def generator(nazwa, k, ziarno=None, pula=None):
             return p, q
 
     elif nazwa == "G3":
-        rng = random.Random(int(time.time()))
+        if ziarno is None:
+            teraz = int(time.time())
+            rok = 60*60*24*365
+            ziarno = random.randrange(teraz-rok, teraz+1)
+        rng = random.Random(ziarno)
 
     elif nazwa == "G4":
         rng = random.SystemRandom()
