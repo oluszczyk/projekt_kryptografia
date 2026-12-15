@@ -6,7 +6,10 @@ import pytest
 from Crypto.PublicKey import RSA
 from Crypto.Util.number import getPrime
 
-from attacks import break_keys, check_key, gcd_pairs
+from attacks import (batch_gcd, break_batch_gcd, break_fermat, break_keys,
+                     check_key, fermat_factor, gcd_pairs)
+from generators import stworz_pule
+from keygen import generuj_klucz
 from pem_utils import break_dir
 
 E = 65537
@@ -59,3 +62,51 @@ def test_openssl_accepts_recovered_key(tmp_path):
         res = subprocess.run(["openssl", "rsa", "-in", str(f), "-check", "-noout"],
                              capture_output=True, text=True)
         assert "RSA key ok" in res.stdout, res.stderr
+
+
+# ---------------------------------------------------------------------------
+# Batch GCD
+# ---------------------------------------------------------------------------
+
+def _poprawne(moduli, broken):
+    """Kazdy odzyskany klucz: p * q == N i d odszyfrowuje wiadomosc."""
+    return all(p * q == moduli[i] and check_key(moduli[i], E, d)
+               for i, (p, q, d) in broken.items())
+
+
+def test_batch_gcd_finds_shared_prime():
+    moduli, p = make_moduli()
+    assert batch_gcd(moduli) == [p, p, 1]
+
+
+def test_batch_gcd_same_result_as_pairwise_on_g2():
+    pula = stworz_pule(256, 10)
+    moduli = [generuj_klucz("G2", 512, pula=pula)["n"] for _ in range(10)]
+    broken_pairwise = break_keys(moduli)
+    broken_batch = break_batch_gcd(moduli)
+    assert broken_batch  # przy puli 10 i 10 kluczach praktycznie pewne
+    assert set(broken_batch) == set(broken_pairwise)
+    assert _poprawne(moduli, broken_batch)
+
+
+def test_batch_gcd_no_shared_primes_nothing_broken():
+    moduli = [getPrime(256) * getPrime(256) for _ in range(5)]
+    assert break_batch_gcd(moduli) == {}
+
+
+# ---------------------------------------------------------------------------
+# Fermat
+# ---------------------------------------------------------------------------
+
+def test_fermat_breaks_fermat_generator():
+    moduli = [generuj_klucz("FERMAT", 512)["n"] for _ in range(3)]
+    broken = break_fermat(moduli)
+    assert set(broken) == {0, 1, 2}
+    assert _poprawne(moduli, broken)
+
+
+def test_fermat_fails_on_random_primes():
+    n = getPrime(256) * getPrime(256)
+    assert fermat_factor(n, max_iter=1000) is None
+    assert break_fermat([n], max_iter=1000) == {}
+
