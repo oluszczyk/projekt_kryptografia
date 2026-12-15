@@ -6,7 +6,17 @@ pierwsza p, to NWD(N1, N2) = p i oba klucze da sie rozlozyc.
 """
 from math import gcd
 from itertools import combinations
+from keygen import generuj_klucz
 
+def atak_ziarna(n, nazwa, bity, ziarna):
+    """Szuka ziarna, które generuje klucz o module n.
+    ziarna: iterowalny zakres ziaren do sprawdzenia (np. range(0, 65536)).
+    Zwraca (ziarno, p, q) albo None, jeśli nie znaleziono."""
+    for s in ziarna:
+        klucz = generuj_klucz(nazwa, bity, ziarno=s)
+        if klucz["n"] == n:
+            return s, klucz["p"], klucz["q"]
+    return None
 
 def gcd_pairs(moduli):
     """Dla kazdej pary modulow liczy NWD.
@@ -55,6 +65,13 @@ def check_key(n, e, d, message=42):
 # ---------------------------------------------------------------------------
 # Przyklad na malych liczbach (do prezentacji na etapie 2)
 # ---------------------------------------------------------------------------
+if __name__ == "__main__": 
+    klucz = generuj_klucz("G1", 512, ziarno=123)
+    print("szukam ziarna dla N =", klucz["n"])
+    wynik = atak_ziarna(klucz["n"], "G1", 512, range(0, 65536))
+    print("znaleziono:", wynik)
+
+"""
 if __name__ == "__main__":
     e = 65537
     # N1 = p*q1, N2 = p*q2, N3 = zupelnie inne liczby pierwsze
@@ -72,3 +89,4 @@ if __name__ == "__main__":
 
     # klucz nr 2 nie ma wspolnego czynnika - atak go nie zlamie
     print("Klucz 2 zlamany?", 2 in break_keys(moduli, e))
+    """
